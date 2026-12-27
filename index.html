@@ -273,7 +273,7 @@ if(location.search.includes('debug=1')){
         <div><button onclick="togglePause()">PAUSE</button><button onclick="update(0.016)">STEP</button></div>
         <div><button onclick="$('log-area').innerHTML=''">CLEAR LOG</button><button onclick="navigator.clipboard.writeText($('log-area').innerText)">COPY LOG</button></div>
     `;
-    // Patch game loop for params
+    document.querySelectorAll('#dbg-jumps button').forEach((b,idx)=>{b.onclick=()=>window.startGame('level',idx+1);}); // Patch game loop for params
     const oldUpdate = update;
     update = function(dt) {
         dt *= (window.timeScale || 1);
@@ -345,7 +345,7 @@ if(location.search.includes('debug=1')){
                                                  dash=function(){var before=player.cool;origDash();if(player.cool>before)player.cool*=Math.max(.45,1-.13*(saveData.upgrades.dash-1));};
                                                  var curLevel=0,obj=null,elapsed=0,gate=null,hole=null,boss=null,spawnExtra=0,lastStars=0,result='';
                                                  function place(){return{x:90+Math.random()*Math.max(60,W-180),y:110+Math.random()*Math.max(60,H-220)};}
-                                                 window.__patchStartGame=function(mode,level){
+                                                 window.startGame=function(mode,level){
                                                   curLevel=level;var type=TYPES[(level-1)%5];
                                                    obj={name:levelConfigs[level-1].name,type:type,target:type==='COLLECT'?6+level:type==='SURVIVE'?22+level*2:type==='GATES'?4+Math.ceil(level/2):type==='BLACK HOLE'?5+level:3+Math.floor(level/5),
                                                          time:type==='SURVIVE'?22+level*2:type==='BOSS'?90:55+level,got:0};
