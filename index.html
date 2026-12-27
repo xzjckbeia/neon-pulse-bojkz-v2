@@ -173,7 +173,7 @@ if(location.search.includes('debug=1')){
     const jumps = $('dbg-jumps');
     for(let i=1; i<=20; i++) {
         const b = document.createElement('button'); b.textContent = 'L'+i;
-        b.onclick = () => { window.startGame('level', i); };
+        b.onclick = () => { startGame('level', i); };
         jumps.appendChild(b);
     }
     
@@ -345,7 +345,7 @@ if(location.search.includes('debug=1')){
                                                  dash=function(){var before=player.cool;origDash();if(player.cool>before)player.cool*=Math.max(.45,1-.13*(saveData.upgrades.dash-1));};
                                                  var curLevel=0,obj=null,elapsed=0,gate=null,hole=null,boss=null,spawnExtra=0,lastStars=0,result='';
                                                  function place(){return{x:90+Math.random()*Math.max(60,W-180),y:110+Math.random()*Math.max(60,H-220)};}
-                                                 window.startGame=function(mode,level){
+                                                 window.__patchStartGame=function(mode,level){
                                                   curLevel=level;var type=TYPES[(level-1)%5];
                                                    obj={name:levelConfigs[level-1].name,type:type,target:type==='COLLECT'?6+level:type==='SURVIVE'?22+level*2:type==='GATES'?4+Math.ceil(level/2):type==='BLACK HOLE'?5+level:3+Math.floor(level/5),
                                                          time:type==='SURVIVE'?22+level*2:type==='BOSS'?90:55+level,got:0};
