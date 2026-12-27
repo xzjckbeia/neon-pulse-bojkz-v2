@@ -25,7 +25,12 @@ button{font:inherit;font-weight:900;letter-spacing:.08em;border:0;border-radius:
 #dashBtn{position:fixed;left:16px;bottom:18px;z-index:5;width:82px;height:82px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.25),#ff2d95);color:#fff;box-shadow:0 0 30px rgba(255,45,149,.6)}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-weight:900;letter-spacing:.12em;color:#ffe45e;text-shadow:0 0 18px #ff9f1a;pointer-events:none;opacity:0;transition:opacity .2s;z-index:6}
 @media(max-width:640px){.stat{min-width:60px;padding:6px 8px}.stat b{font-size:18px}.brand{display:none}.card{padding:26px 18px}}
-</style>
+    <style>
+        #debug-console { position:fixed!important; right:8px!important; top:64px!important; left:auto!important; width:280px!important; max-height:calc(100vh - 80px)!important; overflow-y:auto!important; z-index:99999!important; box-sizing:border-box!important; background:rgba(2,10,24,.88)!important; font-size:11px!important; padding:8px!important; color:white!important; }
+        #debug-console button { all:unset!important; box-sizing:border-box!important; display:inline-block!important; width:auto!important; height:auto!important; min-width:0!important; padding:4px 8px!important; margin:2px!important; font-size:11px!important; line-height:1.4!important; border:1px solid #00f5d4!important; border-radius:6px!important; color:#dff!important; background:rgba(0,40,50,.7)!important; box-shadow:none!important; cursor:pointer!important; }
+        #debug-console input, #debug-console select { width:auto!important; height:auto!important; font-size:11px!important; padding:2px!important; }
+        #debug-console h3 { font-size:12px!important; margin:0 0 8px 0!important; cursor:pointer!important; }
+    </style>
 </head>
 <body>
 <canvas id="game" aria-label="NEON PULSE game canvas"></canvas>
@@ -37,9 +42,11 @@ button{font:inherit;font-weight:900;letter-spacing:.08em;border:0;border-radius:
 <button id="playBtn">PLAY</button>
 <button id="levelsBtn">LEVELS</button>
 <button id="upgradesBtn">UPGRADES</button>
+<button id="settingsBtn">SETTINGS</button>
 <div class="keys"><span>Move mouse</span><span>WASD / Arrows</span><span>Drag on touch</span><span>Click / Space = Dash</span><span>P = Pause</span><span>M = Mute</span></div></div></section>
-<section id="levels" class="panel hidden"><div class="card"><h1>LEVELS</h1><div id="levelGrid" class="keys"></div><button class="backBtn">BACK</button></div></section>
+<section id="levels" class="panel hidden"><div class="card"><h1>SELECT LEVEL</h1><div id="levelGrid" class="keys"></div><button class="backBtn">BACK</button><button onclick="unlockAll()">UNLOCK ALL</button></div></section>
 <section id="upgrades" class="panel hidden"><div class="card"><h1>UPGRADES</h1><div id="upgGrid" class="keys"></div><p>STARS: <span id="money">0</span></p><button class="backBtn">BACK</button></div></section>
+<section id="debug" class="panel hidden"><div class="card" style="text-align:left;font-size:12px;max-height:80vh;overflow-y:auto"><h1>DEBUG</h1><div id="dbgContent"></div><button class="backBtn">BACK</button></div></section>
 <section id="over" class="panel hidden"><div class="card"><div class="by">GAME OVER</div><div class="big" id="final">0</div><div id="newBest" class="newbest hidden">NEW BEST!</div>
 <p class="tag" id="summary"></p><button id="againBtn">PLAY AGAIN</button><div class="keys"><span>Press Enter to retry</span><span>Tip: near misses raise your combo</span></div></div></section>
 <section id="pause" class="panel hidden"><div class="card"><h1>PAUSED</h1><p class="tag">Take a breath. The storm waits.</p><button id="resumeBtn">RESUME</button></div></section>
@@ -80,7 +87,7 @@ function update(dt){if(state==='play')time+=dt;bg.forEach(s=>{s.y+=s.v*dt;if(s.y
         shards=shards.filter(s=>s.x>-70&&s.x<W+70&&s.y>-70&&s.y<H+70);
          for(const s of shards){s.x+=s.vx*dt;s.y+=s.vy*dt;s.rot+=s.vr*dt;const d=Math.hypot(s.x-player.x,s.y-player.y);
            if(!s.passed&&d<player.r+s.r+26&&d>player.r+s.r){s.passed=true;near++;combo=Math.min(9,combo+1);comboTimer=4;const pts=15*combo;score+=pts;floatText(player.x,player.y-34,'NEAR MISS +'+pts,'#7CFF6B');beep(660+combo*60,.07,'triangle',.04)}
-             if(d<player.r+s.r-3){if(player.dash>0){const sx=s.x,sy=s.y;s.x=-999;score+=25*combo;burst(sx,sy,'#ff2d95',20);floatText(player.x,player.y-38,'DASH SMASH +'+25*combo,'#ff7ac2');beep(300,.12,'square',.05)}else if(player.shield){player.shield=false;s.x=-999;shake=10;burst(player.x,player.y,'#7CFF6B',34);toast('SHIELD SAVED YOU!');beep(440,.2,'triangle',.07)}else{gameOver();return}}}
+             if(d<player.r+s.r-3){if(player.dash>0){const sx=s.x,sy=s.y;s.x=-999;score+=25*combo;burst(sx,sy,'#ff2d95',20);floatText(player.x,player.y-38,'DASH SMASH +'+25*combo,'#ff7ac2');beep(300,.12,'square',.05)}else if(player.shield){player.shield=false;s.x=-999;shake=10;burst(player.x,player.y,'#7CFF6B',34);toast('SHIELD SAVED YOU!');beep(440,.2,'triangle',.07)}else if(!player.god){gameOver();return}}}
               stars=stars.filter(s=>{s.t+=dt;if(Math.hypot(s.x-player.x,s.y-player.y)<player.r+s.r+8){if(s.shield){player.shield=true;toast('SHIELD ON');beep(880,.18,'triangle',.06)}else{starsGot++;combo=Math.min(9,combo+1);comboTimer=4;const pts=50*combo;score+=pts;floatText(s.x,s.y-20,'+'+pts);burst(s.x,s.y,'#ffe45e',22);beep(1046,.1,'sine',.06)}return false}return s.t<9});updateHUD()}
               function drawStar(x,y,r,rot,c){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();for(let i=0;i<10;i++){const rr=i%2?r*.45:r,a=i*Math.PI/5-Math.PI/2;if(i)ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);else ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fillStyle=c;ctx.shadowColor=c;ctx.shadowBlur=18;ctx.fill();ctx.restore()}
               function draw(){ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.88;if(shake<.4)shake=0}
@@ -101,34 +108,117 @@ function update(dt){if(state==='play')time+=dt;bg.forEach(s=>{s.y+=s.v*dt;if(s.y
                          addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0)e.preventDefault();if(e.code==='Space')dash();if(e.code==='Enter'&&(state==='menu'||state==='over'))start();if(e.code==='KeyP'||e.code==='Escape')togglePause();if(e.code==='KeyM')toggleMute()});
                          addEventListener('keyup',e=>keys[e.code]=false);
                          function toggleMute(){muted=!muted;$('muteBtn').textContent=muted?'MUTED':'SOUND'}
-                         // --- UI ---
-function showPanel(id) {
+                         // --- v2 Framework ---
+const levelConfigs = [
+    {id:1,name:"Echo Corridor",chapter:"青脉回廊",mechanic:"Speed Dash",type:"COLLECT",target:20},
+    {id:2,name:"Light Pulse",chapter:"青脉回廊",mechanic:"Orb Focus",type:"SURVIVE",target:30},
+    {id:3,name:"Shift Gate",chapter:"青脉回廊",mechanic:"Gate Pass",type:"GATES",target:40},
+    {id:4,name:"Void Gravity",chapter:"青脉回廊",mechanic:"Gravity Well",type:"BLACK HOLE",target:50},
+    {id:5,name:"Fragment Boss",chapter:"青脉回廊",mechanic:"Core Defense",type:"BOSS",target:60},
+    {id:6,name:"Prism Jump",chapter:"棱镜折跃",mechanic:"Refraction",type:"COLLECT",target:70},
+    {id:7,name:"Color Shift",chapter:"棱镜折跃",mechanic:"Spectrum",type:"SURVIVE",target:80},
+    {id:8,name:"Reflector",chapter:"棱镜折跃",mechanic:"Shield Bounce",type:"GATES",target:90},
+    {id:9,name:"Light Hole",chapter:"棱镜折跃",mechanic:"Event Horizon",type:"BLACK HOLE",target:100},
+    {id:10,name:"Prism Boss",chapter:"棱镜折跃",mechanic:"Lens Focus",type:"BOSS",target:110},
+    {id:11,name:"Magnet Flux",chapter:"磁暴熔炉",mechanic:"Magnetic Pull",type:"COLLECT",target:120},
+    {id:12,name:"Storm Dash",chapter:"磁暴熔炉",mechanic:"Charge Dash",type:"SURVIVE",target:130},
+    {id:13,name:"Circuit Gate",chapter:"磁暴熔炉",mechanic:"High Voltage",type:"GATES",target:140},
+    {id:14,name:"Ion Hole",chapter:"磁暴熔炉",mechanic:"Ionization",type:"BLACK HOLE",target:150},
+    {id:15,name:"Storm Boss",chapter:"磁暴熔炉",mechanic:"Power Surge",type:"BOSS",target:160},
+    {id:16,name:"Zero Singularity",chapter:"零点奇点",mechanic:"Time Warp",type:"COLLECT",target:170},
+    {id:17,name:"Event Horizon",chapter:"零点奇点",mechanic:"Singularity",type:"SURVIVE",target:180},
+    {id:18,name:"Gate Singularity",chapter:"零点奇点",mechanic:"Dimensional Gate",type:"GATES",target:190},
+    {id:19,name:"Void Hole",chapter:"零点奇点",mechanic:"Nothingness",type:"BLACK HOLE",target:200},
+    {id:20,name:"Final Singularity",chapter:"零点奇点",mechanic:"Universe Collapse",type:"BOSS",target:210}
+];
+let currentLevel = null;
+let saveData = JSON.parse(localStorage.getItem('np_save')||'{"level":1,"money":0,"upgrades":{"dash":1,"shield":1,"mag":1}}');
+const save=()=>localStorage.setItem('np_save',JSON.stringify(saveData));
+
+function startGame(mode, lvlId) {
+    if(lvlId) { currentLevel = levelConfigs[lvlId-1]; }
+    else { currentLevel = null; }
+    start();
+}
+function unlockAll(){ saveData.level=20; save(); location.reload(); }
+
+// --- Debug ---
+const debug = document.createElement('div');
+debug.id = 'debug-console';
+debug.style.cssText = 'position:fixed;right:8px;top:64px;width:280px;max-height:calc(100vh - 80px);overflow-y:auto;z-index:9999;box-sizing:border-box;background:rgba(0,20,30,0.85);border:1px solid #00f5d4;padding:8px;display:none;';
+debug.innerHTML = `
+    <h3 onclick="this.parentElement.style.display='none'" style="cursor:pointer;font-size:12px;margin:0">DEBUG CONSOLE (X)</h3>
+    <div id="dbg-jumps"><h4>JUMPS</h4></div>
+    <div id="dbg-toggles"><h4>TOGGLES</h4></div>
+    <div id="dbg-params"><h4>PARAMS</h4></div>
+    <div id="dbg-stats"><h4>STATS</h4></div>
+    <div id="dbg-logs"><h4>LOGS</h4><div id="log-area" style="height:100px;overflow:auto;background:#222"></div></div>
+`;
+document.body.appendChild(debug);
+
+window.NEON_DEBUG = {
+    getState: () => ({score, health, level: (currentLevel && currentLevel.id) || null, state}),
+    jumpToLevel: (n) => startGame('level', n),
+    setGodMode: (b) => player.god = b,
+    spawn: (type, count) => { for(let i=0; i<count; i++) spawnShard(); },
+    clearEnemies: () => { shards = []; },
+    winLevel: () => { if(currentLevel) win(); },
+    logs: []
+};
+
+if(location.search.includes('debug=1')){
+    debug.style.display = 'block';
+    
+    // Jumps
+    const jumps = $('dbg-jumps');
+    for(let i=1; i<=20; i++) {
+        const b = document.createElement('button'); b.textContent = 'L'+i;
+        b.onclick = () => { startGame('level', i); showPanel('menu'); };
+        jumps.appendChild(b);
+    }
+    
+    // Toggles
+    $('dbg-toggles').innerHTML = `
+        <button onclick="player.god=!player.god; this.textContent = 'GOD MODE: ' + (player.god ? 'ON' : 'OFF')">GOD MODE: OFF</button>
+        <button onclick="player.infDash=!player.infDash">INF DASH</button>
+        <button onclick="player.infShield=!player.infShield">INF SHIELD</button>
+    `;
+
+    // Params
+    $('dbg-params').innerHTML = `
+        Speed: <input type="range" id="pSpeed" min="100" max="1000" value="340">
+        <button onclick="saveData.money+=1000; updateUpgradeUI()">+1000 STARS</button>
+    `;
+    
+    // Stats
+    setInterval(() => {
+        $('dbg-stats').innerHTML = `FPS: ${Math.round(1000/16)} | Entities: ${shards.length+stars.length} | Score: ${score}`;
+    }, 500);
+}
+
+// --- UI Binding ---
+window.showPanel = function(id) {
     document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
     const p = document.getElementById(id);
     if(p) p.classList.remove('hidden');
-}
-window.showPanel = showPanel;
+};
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Buttons
-    $('playBtn').addEventListener('click', start);
-    document.getElementById('levelsBtn').addEventListener('click', () => showPanel('levels'));
-    document.getElementById('upgradesBtn').addEventListener('click', () => showPanel('upgrades'));
+    $('playBtn').addEventListener('click', () => startGame('quick'));
+    $('levelsBtn').addEventListener('click', () => showPanel('levels'));
+    $('upgradesBtn').addEventListener('click', () => showPanel('upgrades'));
+    $('settingsBtn').addEventListener('click', () => showPanel('settings'));
     document.querySelectorAll('.backBtn').forEach(b => b.addEventListener('click', () => showPanel('menu')));
 
-    // Populate Panels
     const levelGrid = $('levelGrid');
     for(let i=1; i<=20; i++){
         const btn = document.createElement('button');
         btn.textContent = `Lv ${i}`;
-        if(i > saveData.level) btn.disabled = true;
+        if(i > saveData.level) btn.style.opacity = '0.5';
         else btn.addEventListener('click', () => startGame('level', i));
         levelGrid.appendChild(btn);
     }
 });
-
-let saveData = JSON.parse(localStorage.getItem('np_save')||'{"level":1,"money":0,"upgrades":{"dash":1,"shield":1,"mag":1}}');
-const save=()=>localStorage.setItem('np_save',JSON.stringify(saveData));
 function updateUpgradeUI(){
     document.getElementById('money').textContent=saveData.money;
     const grid=$('upgGrid'); grid.innerHTML='';
@@ -144,8 +234,6 @@ function upgrade(u){
     if(saveData.money>=cost && saveData.upgrades[u]<5){saveData.money-=cost; saveData.upgrades[u]++; save(); updateUpgradeUI();}
 }
 updateUpgradeUI();
-
-// Patch spawnShard
 const originalSpawnShard = spawnShard;
 spawnShard = function(){
     originalSpawnShard();
@@ -153,6 +241,47 @@ spawnShard = function(){
     s.type = Math.floor(Math.random()*4);
     s.color = ['#ff3355','#ffaa00','#aa00ff','#ff00ff'][s.type];
 };
+</script>
+<script>
+if(location.search.includes('debug=1')){
+    const dbg = document.getElementById('debug-console');
+    dbg.innerHTML += `
+        <div id="dbg-full-controls">
+            <button onclick="startGame('level', Math.max(1, ((currentLevel && currentLevel.id)||1)-1))">PREV</button>
+            <button onclick="startGame('level', Math.min(20, ((currentLevel && currentLevel.id)||0)+1))">NEXT</button>
+            <button onclick="start()">RESTART</button>
+            <button onclick="winLevel()">WIN</button>
+            <button onclick="unlockAll()">UNLOCK ALL</button>
+            <button onclick="localStorage.removeItem('np_save'); location.reload()">RESET SAVE</button>
+        </div>
+        <div>
+            <select id="spawnType"><option value="0">chaser</option><option value="1">zigzag</option><option value="2">orbiter</option><option value="3">elite</option><option value="4">boss</option></select>
+            <input type="number" id="spawnCount" value="1" style="width:30px">
+            <button onclick="for(let i=0;i<+$('spawnCount').value;i++) spawnShard()">SPAWN</button>
+            <button onclick="shards=[]">CLEAR ENEMIES</button>
+            <button onclick="parts=[]">CLEAR BULLETS</button>
+        </div>
+        <div id="dbg-params">
+            E SPEED:<input type="range" min="0.5" max="3" step="0.1" value="1" oninput="window.enemySpeedMul=this.value">
+            SPAWN RATE:<input type="range" min="0.1" max="2" step="0.1" value="1" oninput="window.spawnRateMul=this.value">
+            DASH CD:<input type="range" min="0" max="2" step="0.1" value="1.15" oninput="player.cool=this.value">
+            SHIELD CD:<input type="range" min="0" max="10" step="0.5" value="8.5" oninput="shieldT=this.value">
+            STAR RATE:<input type="range" min="0" max="5" step="0.5" value="1" oninput="window.starRateMul=this.value">
+            TIME SCALE:<input type="range" min="0" max="2" step="0.1" value="1" oninput="window.timeScale=this.value">
+            <button onclick="location.reload()">RESET PARAMS</button>
+        </div>
+        <div><button onclick="togglePause()">PAUSE</button><button onclick="update(0.016)">STEP</button></div>
+        <div><button onclick="$('log-area').innerHTML=''">CLEAR LOG</button><button onclick="navigator.clipboard.writeText($('log-area').innerText)">COPY LOG</button></div>
+    `;
+    // Patch game loop for params
+    const oldUpdate = update;
+    update = function(dt) {
+        dt *= (window.timeScale || 1);
+        oldUpdate(dt);
+    };
+    // Logging
+    window.onerror = (msg) => log('ERR: '+msg);
+}
 </script>
 </body>
 </html>
@@ -183,11 +312,13 @@ spawnShard = function(){
                          var g=document.getElementById('levelGrid');if(!g)return;g.innerHTML='';
                           for(var i=1;i<=20;i++){(function(n){
                             var b=document.createElement('button');b.className='lvBtn';var locked=n>saveData.level;
-                              var st=saveData.stars[n]||0;b.innerHTML='<b>'+(locked?'🔒':n)+'</b><small>'+TYPES[(n-1)%5]+'</small><i>'+'★'.repeat(st)+'☆'.repeat(3-st)+'</i>';
+                              var st=saveData.stars[n]||0;
+                              var cfg=levelConfigs[n-1];
+                              b.innerHTML='<b>'+(locked?'🔒':(n<10?'0'+n:n))+' '+cfg.name+'</b><small>'+cfg.chapter+' · '+cfg.mechanic+'</small><i>'+'★'.repeat(st)+'☆'.repeat(3-st)+'</i>';
                                 b.disabled=locked;b.onclick=function(){window.startGame('level',n);};g.appendChild(b);
                                  })(i);}
                                   var card=document.querySelector('#levels .card');
-                                   if(card&&!document.getElementById('unlockAllBtn')){var u=document.createElement('button');u.id='unlockAllBtn';u.className='neonBtn';u.textContent='UNLOCK ALL';u.style.margin='8px';u.onclick=function(){saveData.level=20;persist();renderLevels();toast('ALL LEVELS UNLOCKED');};card.appendChild(u);}
+                                   if(location.search.includes('debug=1') && card&&!document.getElementById('unlockAllBtn')){var u=document.createElement('button');u.id='unlockAllBtn';u.className='neonBtn';u.textContent='UNLOCK ALL';u.style.margin='8px';u.onclick=function(){saveData.level=20;persist();renderLevels();toast('ALL LEVELS UNLOCKED');};card.appendChild(u);}
                                    }
                                    var COST=[0,30,60,100,150];
                                    var UPGS=[['dash','DASH','Shorter dash cooldown'],['shield','SHIELD','Start with a shield ring'],['magnet','MAGNET','Pull nearby stars in']];
@@ -279,7 +410,7 @@ spawnShard = function(){
                                                                                                            else if(obj.type==='GATES'){prog='GATES '+obj.got+'/'+obj.target;}
                                                                                                             else if(obj.type==='BOSS'){prog='BOSS HP '+Math.max(0,boss.hp)+'/'+boss.max+' · DASH THROUGH IT';}
                                                                                                              if(obj.type!=='SURVIVE'&&elapsed>=obj.time)return fail('TIME UP');
-                                                                                                              hud.textContent='LEVEL '+curLevel+' · '+obj.type+' · '+prog+(obj.type==='SURVIVE'?'':' · ⏱'+Math.ceil(Math.max(0,obj.time-elapsed)));
+                                                                                                              hud.textContent=(curLevel ? 'LEVEL '+curLevel+' · '+obj.name+' · ' : 'ENDLESS MODE · ') + obj.type+' · '+prog+(obj.type==='SURVIVE'?'':' · ⏱'+Math.ceil(Math.max(0,obj.time-elapsed)));
                                                                                                                if(gate){ctx.save();ctx.strokeStyle='#22e6ff';ctx.shadowColor='#22e6ff';ctx.shadowBlur=22;ctx.lineWidth=5;
                                                                                                                  ctx.beginPath();ctx.arc(gate.x,gate.y,34+Math.sin(now/180)*4,0,6.29);ctx.stroke();
                                                                                                                    ctx.strokeStyle='#ff2fd6';ctx.beginPath();ctx.arc(gate.x,gate.y,24,0,6.29);ctx.stroke();ctx.restore();
