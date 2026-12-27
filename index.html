@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+    <title>NEON PULSE by BOJKZ</title>
+    <style>
+        body, html { margin:0; padding:0; width:100%; height:100%; background:#070812; color:#fff; font-family:sans-serif; overflow:hidden; }
+        #game { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+        .panel { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(4,5,18,0.9); z-index:10; }
+        .card { width:90%; max-width:500px; padding:20px; background:#111; border:1px solid #22e6ff; border-radius:10px; text-align:center; }
+        .hidden { display:none!important; }
+        button { margin:5px; padding:10px 20px; cursor:pointer; }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+    <div id="ui">
+        <div id="menu" class="panel">
+            <div class="card">
+                <h1>NEON PULSE</h1>
+                <button onclick="startGame('quick')">快速开始</button>
+                <button onclick="showPanel('levelSelect')">主线关卡</button>
+                <button onclick="showPanel('endless')">无尽超频</button>
+                <button onclick="showPanel('upgrades')">能力升级</button>
+                <button onclick="showPanel('settings')">设置/存档</button>
+            </div>
+        </div>
+        <div id="levelSelect" class="panel hidden">
+            <div class="card" style="max-height:80vh;overflow-y:auto">
+                <h1>关卡选择</h1>
+                <div id="levelGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"></div>
+                <button onclick="showPanel('menu')">返回</button>
+            </div>
+        </div>
+        <script>
+        let saveData = JSON.parse(localStorage.getItem('neonPulseSave') || '{"level":1, "money":0, "upgrades":{"dash":1,"shield":1}}');
+        const grid = document.getElementById('levelGrid');
+        const types = ['限时收集', '生存波次', '竞速穿梭门', '黑洞引力', '首领战'];
+        for(let i=1; i<=20; i++) {
+            const locked = i > saveData.level;
+            const type = (i % 10 === 0) ? '首领战' : types[(i-1) % 5];
+            grid.innerHTML += `<button style="padding:10px;font-size:12px;${locked?'opacity:0.5':''}" 
+                onclick="${locked ? '' : `startGame('level', ${i})`}">
+                Lv ${i}<br>${type}${locked?'<br>🔒':''}
+            </button>`;
+        }
+    </script>
+        <div id="upgrades" class="panel hidden">
+            <div class="card" style="max-height:80vh;overflow-y:auto">
+                <h1>升级中心</h1>
+                <p>星辉: <span id="money">0</span></p>
+                <div id="upgradeGrid"></div>
+                <button onclick="showPanel('menu')">返回</button>
+            </div>
+        </div>
+        <div id="settings" class="panel hidden">
+            <div class="card">
+                <h1>设置</h1>
+                <button onclick="toggleSetting('mute')">切换音效</button>
+                <button onclick="toggleSetting('colorblind')">色盲模式</button>
+                <button onclick="persistence.reset()">重置存档</button>
+                <button onclick="showPanel('menu')">返回</button>
+            </div>
+        </div>
+        <script>
+            function updateUpgradeUI() {
+                const container = document.getElementById('upgradeGrid');
+                container.innerHTML = `
+                    <button onclick="upgrade('dash')">Dash Lv ${saveData.upgrades.dash} (Cost ${50*saveData.upgrades.dash})</button>
+                    <button onclick="upgrade('shield')">Shield Lv ${saveData.upgrades.shield} (Cost ${50*saveData.upgrades.shield})</button>
+                    <p>扩展能力: 脉冲清屏, 子弹时缓, 星磁力场, 双倍星辉</p>
+                `;
+                document.getElementById('money').textContent = saveData.money;
+            }
+            updateUpgradeUI();
+            function toggleSetting(s) { alert(s + ' toggled'); }
+        </script>
+    </div>
+    <script>
+        const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+        function resize() { cv.width = innerWidth; cv.height = innerHeight; }
+        window.addEventListener('resize', resize); resize();
+        function showPanel(id) { document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+        
+        let state = 'menu', time = 0, score = 0, health = 3, player = {x:0, y:0, vx:0, vy:0, r:15, shield:0};
+        let enemies = [], stars = Array.from({length:8}, ()=>({x:Math.random()*innerWidth, y:Math.random()*innerHeight}));
+        
+        function spawnEnemy() {
+            const type = Math.floor(Math.random()*7);
+            enemies.push({type, x:Math.random()*innerWidth, y:Math.random()*innerHeight, r:10, vx:Math.random()*100-50, vy:Math.random()*100-50, life:1});
+        }
+        
+        function loop(ts) {
+            if(state !== 'play') return;
+            ctx.fillStyle = '#070812'; ctx.fillRect(0,0,cv.width,cv.height);
+            // Grid
+            ctx.strokeStyle = '#111';
+            for(let i=0; i<cv.width; i+=50) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,cv.height); ctx.stroke(); }
+            // Stars
+            ctx.fillStyle = '#ffd700';
+            stars.forEach(s => ctx.fillRect(s.x, s.y, 10, 10));
+            // Enemies
+            ctx.fillStyle = '#ff0000';
+            enemies.forEach(e => {
+                e.x += e.vx; e.y += e.vy;
+                ctx.fillRect(e.x, e.y, 20, 20);
+                if(Math.hypot(e.x-player.x, e.y-player.y) < 30) health--;
+            });
+            // Player
+            ctx.fillStyle = '#22e6ff';
+            ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, 7); ctx.fill();
+            // HUD
+            ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif';
+            ctx.fillText(`Score: ${Math.floor(score)} | Health: ${health}`, 20, 30);
+            
+            if(Math.random()<0.05) spawnEnemy();
+            score += 0.1;
+            if(health <= 0) state = 'menu';
+            requestAnimationFrame(loop);
+        }
+        
+        // Input
+        window.addEventListener('pointermove', e => { player.x = e.clientX; player.y = e.clientY; });
+        window.addEventListener('keydown', e => { if(e.code==='Space') { player.vx=500; setTimeout(()=>player.vx=0, 200); } });
+        
+        // saveData already declared
+        function save() { localStorage.setItem('neonPulseSave', JSON.stringify(saveData)); }
+        
+        function upgrade(type) {
+            const cost = 50 * saveData.upgrades[type];
+            if(saveData.money >= cost) {
+                saveData.money -= cost;
+                saveData.upgrades[type]++;
+                save();
+                updateUpgradeUI();
+            }
+        }
+        
+        function updateUpgradeUI() {
+            const m = document.getElementById('money'), d = document.getElementById('dashLv'), s = document.getElementById('shieldLv');
+            if(m) m.textContent = saveData.money;
+            if(d) d.textContent = saveData.upgrades.dash;
+            if(s) s.textContent = saveData.upgrades.shield;
+        }
+        function startGame(mode, level) {
+            state = 'play';
+            player.x = cv.width/2; player.y = cv.height/2;
+            health = 3; enemies = []; score = 0;
+            document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+            requestAnimationFrame(loop);
+        }
+        updateUpgradeUI();
+    </script>
+</body>
+</html>
