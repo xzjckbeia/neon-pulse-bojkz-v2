@@ -135,7 +135,7 @@ let currentLevel = null;
 let saveData = JSON.parse(localStorage.getItem('np_save')||'{"level":1,"money":0,"upgrades":{"dash":1,"shield":1,"mag":1}}');
 const save=()=>localStorage.setItem('np_save',JSON.stringify(saveData));
 
-function startGame(mode, lvlId) {
+window.startGame=function startGame(mode, lvlId) {
     if(lvlId) { currentLevel = levelConfigs[lvlId-1]; }
     else { currentLevel = null; }
     start();
